@@ -1,4 +1,4 @@
-﻿# Isolamento del codice Enterprise
+# Isolamento del codice Enterprise
 
 Obiettivo: nessuna immagine distribuibile contiene `enterprise/` (licenza separata, `enterprise/LICENSE`).
 
@@ -14,3 +14,6 @@ Obiettivo: nessuna immagine distribuibile contiene `enterprise/` (licenza separa
 ## Da fare
 - Dockerfile/pipeline di staging che invochi lo script (B2/B12).
 - Verificare con RSpec completo sull'export Community (la CI esegue modelli e policy).
+
+## Esito importante (2026-11-20)
+`DISABLE_ENTERPRISE=true` NON basta: `config/application.rb` aggiunge `enterprise/app/views` ai view path anche con la variabile attiva, e le viste Enterprise possono chiamare metodi dei moduli Enterprise disattivati (es. `Account#saml_enabled?` in `confirmation_instructions.html.erb`, 10 test mailer falliti). Per ambienti di test, staging e produzione usare sempre una copia SENZA la directory `enterprise/` (`script/product/export_community.sh`).

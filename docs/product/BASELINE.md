@@ -1,4 +1,4 @@
-﻿# Baseline test — Chatwoot v4.19.1 (Community, Enterprise disattivato)
+# Baseline test — Chatwoot v4.19.1 (Community, Enterprise disattivato)
 
 Data: 2026-11-12/13. Ambiente: Docker (Ruby 3.4.4, Node 24.22.1), `DISABLE_ENTERPRISE=true`.
 
@@ -28,3 +28,24 @@ Data: 2026-11-12/13. Ambiente: Docker (Ruby 3.4.4, Node 24.22.1), `DISABLE_ENTER
 | Vitest | 513 file, 5251 test, tutti passati |
 
 Nota: la CI di prodotto esegue RuboCop solo sui file Ruby modificati dalla PR per non ereditare le violazioni upstream.
+
+## RSpec per cartella (2026-11-13, Enterprise disattivato via `DISABLE_ENTERPRISE=true`, directory `enterprise/` ANCORA presente)
+Eseguito una cartella per processo, timeout 90 s per test (hook diagnostico) e 25 min per cartella.
+
+| Cartella | Esito |
+|---|---|
+| actions, channels, config, configs, drops, finders, helpers, initializers, listeners, mailboxes, presenters, views | tutti verdi (27/2/12/3/17/55/101/26/194/96/67/5 test) |
+| jobs | 415 test, 0 fallimenti |
+| lib | 632 test, 0 fallimenti |
+| integration | 0 test |
+| dispatchers | esito senza conteggio nel riepilogo: da rieseguire |
+| builders | 186 test, **1 fallimento**, 25 min di durata |
+| mailers | 150 test, **10 fallimenti** |
+| controllers, requests, services | **non eseguiti** (esecuzione interrotta da riavvio del server) |
+
+### Fallimenti analizzati
+1. **mailers/confirmation_instructions_spec.rb (10 test):** con `DISABLE_ENTERPRISE=true` ma `enterprise/` presente, Rails carica comunque la vista `enterprise/app/views/devise/mailer/confirmation_instructions.html.erb` (aggiunta ai view path da `config/application.rb`), che chiama `Account#saml_enabled?`, metodo definito solo dal codice Enterprise disattivato. Conclusione: **la variabile non isola Enterprise; va rimossa la directory** (vedi ENTERPRISE_ISOLATION.md). Da riverificare su export senza `enterprise/`.
+2. **builders/agent_builder_spec.rb:47:** "Wrong number of arguments. Expected 2 to 3, got 0" nel matcher `have_enqueued_mail`. Passa 12/12 se eseguito da solo, fallisce nella cartella: dipende dall'ordine/stato condiviso. Causa non ancora individuata.
+3. **builders: durata 25 min** per 186 test: almeno un test molto lento o in attesa, non individuato (il timeout da 90 s non e' mai scattato).
+4. **conversation_spec.rb:1114:** blocco ancora aperto.
+5. Un'esecuzione unica di tutte le cartelle insieme si ferma dopo il fallimento n.1 (stesso punto in due tentativi): eseguire per cartella.
