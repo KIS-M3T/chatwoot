@@ -1,0 +1,82 @@
+name: Full backend tests (Community)
+
+# Suite RSpec completa SENZA enterprise/, divisa in shard (stesso schema della CI upstream).
+# Eseguita a mano (workflow_dispatch) o quando cambia questo file. Non e' un controllo obbligatorio.
+# Serve a ottenere una baseline completa e affidabile: in locale (Docker su Windows) la suite
+# di controller/request e' troppo lenta.
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/full-backend-tests.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        ci_node_total: [16]
+        ci_node_index: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ''
+          POSTGRES_DB: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --mount type=tmpfs,destination=/var/lib/postgresql/data
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:alpine
+        ports:
+          - 6379:6379
+        options: --entrypoint redis-server
+    env:
+      RAILS_ENV: test
+      NODE_OPTIONS: --openssl-legacy-provider
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Rimuovi codice enterprise (build Community)
+        run: rm -rf enterprise spec/enterprise
+      - run: bundle exec rake db:create db:schema:load
+      - name: RSpec (shard ${{ matrix.ci_node_index }}/${{ matrix.ci_node_total }})
+        run: |
+          SPEC_FILES=($(find spec -name '*_spec.rb' | sort))
+          TESTS=""
+          for i in "${!SPEC_FILES[@]}"; do
+            if [ $(( i % ${{ matrix.ci_node_total }} )) -eq ${{ matrix.ci_node_index }} ]; then
+              TESTS="$TESTS ${SPEC_FILES[$i]}"
+            fi
+          done
+          if [ -n "$TESTS" ]; then
+            bundle exec rspec --profile=10 --format progress --format json --out tmp/rspec_results.json $TESTS
+          fi
+      - name: Carica risultati
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rspec-results-${{ matrix.ci_node_index }}
+          path: tmp/rspec_results.json
+          if-no-files-found: ignore
