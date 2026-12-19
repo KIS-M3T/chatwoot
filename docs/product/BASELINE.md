@@ -49,3 +49,16 @@ Eseguito una cartella per processo, timeout 90 s per test (hook diagnostico) e 2
 3. **builders: durata 25 min** per 186 test: almeno un test molto lento o in attesa, non individuato (il timeout da 90 s non e' mai scattato).
 4. **conversation_spec.rb:1114:** blocco ancora aperto.
 5. Un'esecuzione unica di tutte le cartelle insieme si ferma dopo il fallimento n.1 (stesso punto in due tentativi): eseguire per cartella.
+
+## Baseline completa su GitHub Actions (2026-12-19) — AUTORITATIVA
+Suite RSpec completa, **senza `enterprise/` e `spec/enterprise/`**, 16 shard su ubuntu-24.04 (workflow `full-backend-tests.yml`, PR #4, run 50480484517).
+
+| Totale esempi | Fallimenti | Pending |
+|---|---|---|
+| 7494 | **0** | 126 |
+
+Tutti i 16 shard e i 5 controlli di `product-ci.yml` sono verdi. Questa baseline sostituisce i risultati locali parziali sopra.
+
+Conseguenze:
+- I fallimenti locali (`builders/agent_builder_spec.rb:47`, i 10 test `mailers` con `DISABLE_ENTERPRISE=true`) e i blocchi (`conversation_spec.rb:1114`) **non si riproducono** su CI con `enterprise/` rimossa: dipendono dall'ambiente locale (Docker su Windows, bind mount lento, `enterprise/` presente) e non dal codice.
+- Per i test locali di controller/request usare CI; in locale limitarsi a modelli, servizi mirati e singoli file.
