@@ -33,3 +33,6 @@ Nessun Ruby/Node sull'host: tutto gira in container.
 ## Test (nei container)
 - RSpec: `docker compose run --rm --no-deps -T -e RAILS_ENV=test -e DISABLE_ENTERPRISE=true rails bundle exec rspec <path>` (caricamento ~50 s).
 - Vitest: `docker compose exec -T vite pnpm test --run` (~25 min la prima volta).
+
+## Impostazioni di prodotto
+Copiare le righe di `docs/product/env.product.example` nel `.env`: `DEFAULT_LOCALE=it` rende italiane le pagine non autenticate e i nuovi account (verificato: il messaggio di login errato esce in italiano), `TZ=Europe/Rome` imposta il fuso. Dopo la modifica ricreare i container: `docker compose up -d --force-recreate rails sidekiq`.
